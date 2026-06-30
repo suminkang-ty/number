@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>로트번호 제조일자 조회</title>
+  <style>
+    :root {
+      --bg: #f4f6f8;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --brand: #2563eb;
+      --brand-dark: #1d4ed8;
+      --error: #c0392b;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Malgun Gothic", "Apple SD Gothic Neo", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap {
+      width: 100%;
+      max-width: 520px;
+      margin: 60px auto;
+      padding: 0 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 30px 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: 25px;
+      text-align: center;
+      letter-spacing: -0.04em;
+    }
+    .desc {
+      margin: 0 0 24px;
+      color: var(--muted);
+      text-align: center;
+      font-size: 14px;
+    }
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    input {
+      width: 100%;
+      height: 48px;
+      padding: 0 14px;
+      border: 1px solid #cfd6df;
+      border-radius: 10px;
+      font-size: 17px;
+      outline: none;
+      text-align: center;
+      letter-spacing: 0.02em;
+    }
+    input:focus {
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+    .buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    button {
+      height: 45px;
+      border: 0;
+      border-radius: 10px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .primary {
+      background: var(--brand);
+      color: #fff;
+    }
+    .primary:hover { background: var(--brand-dark); }
+    .secondary {
+      background: #eef2f7;
+      color: #334155;
+      border: 1px solid #d8dee8;
+    }
+    .result {
+      min-height: 48px;
+      margin-top: 22px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+      word-break: keep-all;
+    }
+    .result.placeholder {
+      color: #888;
+      font-weight: 400;
+      font-size: 15px;
+    }
+    .result.error {
+      color: var(--error);
+      background: #fff7f7;
+      border-color: #f2c6c2;
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .note {
+      margin: 18px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card" aria-labelledby="title">
+      <h1 id="title">로트번호 제조일자 조회</h1>
+      <p class="desc">제품에 표시된 로트번호를 입력하면 제조일자를 확인할 수 있습니다.</p>
+
+      <label for="lotInput">로트번호 입력</label>
+      <input id="lotInput" type="text" inputmode="text" autocomplete="off" placeholder="예: 123456789" />
+
+      <div class="buttons">
+        <button type="button" class="primary" onclick="onConvert()">조회하기</button>
+        <button type="button" class="secondary" onclick="onClear()">지우기</button>
+      </div>
+
+      <div id="result" class="result placeholder">로트번호를 입력하세요.</div>
+
+      <p class="note">※ 내부 로트번호 변환 기준에 따라 제조일자가 조회됩니다.</p>
+    </section>
+  </main>
+
+  <script>
+    function parseBigIntBase(value, base) {
+      let result = 0n;
+      const baseBig = BigInt(base);
+      for (const ch of value) {
+        const digit = BigInt(ch.charCodeAt(0) - 48);
+        if (digit < 0n || digit >= baseBig) {
+          throw new Error("8진수 변환 불가(숫자에 8·9가 포함). 로트번호를 확인하세요.");
+        }
+        result = result * baseBig + digit;
+      }
+      return result;
+    }
+
+    function convertLotToManufactureDate(lotNumber) {
+      let n = String(lotNumber).trim().toUpperCase();
+
+      if (n.startsWith("CM")) {
+        n = n.slice(2);
+      }
+
+      if (!/^\d+$/.test(n)) {
+        throw new Error("숫자(또는 'CM'+숫자) 형식이 아닙니다.");
+      }
+
+      const dec = BigInt(n) - 222222222n;
+
+      if (dec < 0n) {
+        throw new Error("값이 너무 작습니다. 로트번호를 확인하세요.");
+      }
+
+      const octalText = dec.toString();
+      if (!/^[0-7]+$/.test(octalText)) {
+        throw new Error("8진수 변환 불가(숫자에 8·9가 포함). 로트번호를 확인하세요.");
+      }
+
+      const converted = parseBigIntBase(octalText, 8).toString().padStart(8, "0");
+      const day = converted.slice(0, 2);
+      const year = converted.slice(2, 6);
+      const month = converted.slice(6, 8);
+
+      return `${year}년 ${month}월 ${day}일 제조`;
+    }
+
+    function onConvert() {
+      const input = document.getElementById("lotInput");
+      const result = document.getElementById("result");
+      const value = input.value.trim();
+
+      if (!value) {
+        result.className = "result placeholder";
+        result.textContent = "로트번호를 입력하세요.";
+        return;
+      }
+
+      try {
+        result.className = "result";
+        result.textContent = convertLotToManufactureDate(value);
+      } catch (error) {
+        result.className = "result error";
+        result.textContent = "⚠ " + error.message;
+      }
+    }
+
+    function onClear() {
+      document.getElementById("lotInput").value = "";
+      const result = document.getElementById("result");
+      result.className = "result placeholder";
+      result.textContent = "로트번호를 입력하세요.";
+      document.getElementById("lotInput").focus();
+    }
+
+    document.getElementById("lotInput").addEventListener("keydown", function (event) {
+      if (event.key === "Enter") {
+        onConvert();
+      }
+    });
+  </script>
+</body>
+</html>
